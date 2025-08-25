@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Bharat Empire</title>
+<style>
+  :root{
+    --bg:#f0f3f5;
+    --card:#ffffff;
+    --ink:#222;
+    --accent:#0984e3;
+    --accent-2:#00b894;
+    --bar:#2d3436;
+    --muted:#6c7a89;
+    --shadow:0 4px 10px rgba(0,0,0,.08);
+    --radius:12px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    background: linear-gradient(to bottom, #f7f9fb, var(--bg));
+    color: var(--ink);
+  }
+
+  /* Top bar */
+  .top-bar{
+    position: sticky; top:0; z-index:10;
+    background: var(--bar); color:#fff;
+    padding: 10px 12px;
+    box-shadow: 0 4px 8px rgba(0,0,0,.2);
+  }
+  .top-row{
+    display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+  }
+  .brand{display:flex; align-items:center; gap:10px}
+  .brand h1{margin:0; font-size:1.25rem; letter-spacing:.5px}
+  .coin-display{font-weight:700; font-size:1.1rem; color:#00cec9; white-space:nowrap}
+
+  .nav{
+    display:flex; gap:8px; flex-wrap:wrap;
+  }
+  .btn{
+    background: var(--accent);
+    color:#fff; border:none; border-radius:10px;
+    padding:8px 12px; font-weight:600; cursor:pointer;
+  }
+  .btn:active{transform: translateY(1px)}
+  .btn.alt{background: var(--accent-2)}
+  .btn.ghost{background:#3c6382}
+  .btn.small{padding:6px 10px; font-size:.9rem}
+
+  /* Layout containers */
+  .container{padding:16px}
+  .hidden{display:none}
+
+  /* Sector cards */
+  .grid{
+    display:grid; gap:14px;
+    grid-template-columns: repeat(auto-fit, minmax(250px,1fr));
+  }
+  .card{
+    background: var(--card); border-radius: var(--radius);
+    padding:14px; box-shadow: var(--shadow);
+    border-left:6px solid var(--accent-2);
+    transition: transform .15s ease;
+  }
+  .card:hover{transform: translateY(-2px)}
+  .title{font-weight:800; font-size:1.05rem}
+  .meta{color: var(--muted); font-size:.9rem; margin:6px 0}
+  .row{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:8px}
+  .pill{
+    background:#ecf9f6; color:#098c6a; padding:4px 8px; border-radius:999px; font-size:.82rem; font-weight:700
+  }
+
+  /* Leaderboard */
+  .panel{
+    background: var(--card); border-radius: var(--radius);
+    padding:16px; box-shadow: var(--shadow);
+  }
+  .lb-item{padding:10px 6px; border-bottom:1px solid #eef2f4; display:flex; justify-content:space-between}
+  .lb-item:last-child{border-bottom:none}
+
+  /* Profile */
+  .field{display:flex; gap:8px; flex-wrap:wrap}
+  input[type="text"]{
+    padding:10px; border:1px solid #ccd6dd; border-radius:10px; min-width:220px;
+  }
+
+  /* Toast */
+  #notification{
+    position: fixed; bottom:20px; left:50%; transform: translateX(-50%);
+    background: #0fb9b1; color:#fff; padding:10px 16px; border-radius:12px;
+    display:none; box-shadow: 0 8px 16px rgba(0,0,0,.2); z-index:50; font-weight:700;
+  }
+
+  /* Helpers */
+  .muted{color:var(--muted)}
+  .section-title{margin: 0 0 12px 0}
+</style>
+</head>
+<body>
+
+<!-- Top Bar -->
+<div class="top-bar">
+  <div class="top-row">
+    <div class="brand">
+      <span style="font-size:1.35rem">🇮🇳</span>
+      <h1>Bharat Empire</h1>
+    </div>
+
+    <div class="nav">
+      <button class="btn small" onclick="showGame()">🏠 Home</button>
+      <button class="btn small" onclick="showLeaderboard()">🏆 Leaderboard</button>
+      <button class="btn small" onclick="showProfile()">👤 Profile</button>
+      <button class="btn small ghost" onclick="shareGame()">🔗 Share</button>
+      <button class="btn small alt" onclick="giveDailyReward()">🎁 Claim Reward</button>
+    </div>
+
+    <div class="coin-display">₹BHARAT: <span id="coinCount">0</span></div>
+  </div>
+</div>
+
+<!-- Home / Game -->
+<div class="container" id="gameContainer">
+  <h2 class="section-title">Sectors & Upgrades</h2>
+  <div id="sectorGrid" class="grid"></div>
+</div>
+
+<!-- Leaderboard -->
+<div class="container hidden" id="leaderboardContainer">
+  <div class="panel">
+    <h2 class="section-title">🏆 Leaderboard</h2>
+    <p class="muted" style="margin-top:-6px">Local device leaderboard (top 10)</p>
+    <div id="leaderboardList"></div>
+  </div>
+</div>
+
+<!-- Profile -->
+<div class="container hidden" id="profileContainer">
+  <div class="panel">
+    <h2 class="section-title">👤 Profile</h2>
+    <div class="field">
+      <input id="playerNameInput" type="text" placeholder="Enter player name" />
+      <button class="btn" onclick="savePlayerName()">Save</button>
+    </div>
+    <p class="muted" style="margin-top:8px">Your name shows on the leaderboard.</p>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="notification"></div>
+
+<script>
+/* ================================
+   GAME DATA (India-themed sectors)
+   ================================ */
+const sectors = [
+  { key: "tea",            name: "Tea Plantation",            emoji:"🍵", baseRate: 10,     baseCost: 100 },
+  { key: "textile",        name: "Textile Mill",              emoji:"👕", baseRate: 60,     baseCost: 500 },
+  { key: "it",             name: "IT Company",                emoji:"💻", baseRate: 250,    baseCost: 2000 },
+  { key: "upi",            name: "Digital Payments (UPI)",    emoji:"📱", baseRate: 700,    baseCost: 5000 },
+  { key: "bollywood",      name: "Bollywood Studio",          emoji:"🎬", baseRate: 1500,   baseCost: 10000 },
+  { key: "ipl",            name: "IPL Cricket Team",          emoji:"🏏", baseRate: 4000,   baseCost: 25000 },
+  { key: "solar",          name: "Solar Energy Plant",        emoji:"🌞", baseRate: 12000,  baseCost: 60000 },
+  { key: "hotel",          name: "Luxury Hotel & Resort",     emoji:"🏨", baseRate: 25000,  baseCost: 120000 },
+  { key: "isro",           name: "Space Company (ISRO)",      emoji:"🚀", baseRate: 80000,  baseCost: 300000 },
+  { key: "smartcity",      name: "Smart City Project",        emoji:"🌆", baseRate: 250000, baseCost: 1000000 }
+];
+
+/* ================================
+   STATE
+   ================================ */
+let playerName = "";
+let coin = 0;
+let levels = {}; // {key: level}
+let lastPlayed = null;
+
+/* ================================
+   UTIL
+   ================================ */
+const fmt = (n)=>{
+  if (!isFinite(n)) return "∞";
+  const abs = Math.abs(n);
+  const units = [
+    [1e18,"E"], [1e15,"P"], [1e12,"T"], [1e9,"B"], [1e6,"M"], [1e3,"K"]
+  ];
+  for (const [v,suf] of units){
+    if (abs >= v) return (n/v).toFixed(2).replace(/\.00$/,"") + suf;
+  }
+  return Math.floor(n).toString();
+};
+
+function showToast(msg){
+  const n = document.getElementById("notification");
+  n.textContent = msg;
+  n.style.display = "block";
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(()=> n.style.display="none", 2200);
+}
+
+/* ================================
+   SAVE / LOAD / OFFLINE EARN
+   ================================ */
+function saveGame() {
+  localStorage.setItem("be_coin", String(coin));
+  localStorage.setItem("be_levels", JSON.stringify(levels));
+  localStorage.setItem("be_name", playerName || "");
+  localStorage.setItem("be_last", String(Date.now()));
+}
+
+function loadGame() {
+  coin = parseFloat(localStorage.getItem("be_coin") || "0");
+  levels = JSON.parse(localStorage.getItem("be_levels") || "{}");
+  playerName = localStorage.getItem("be_name") || "";
+  lastPlayed = parseInt(localStorage.getItem("be_last") || "0");
+
+  // Ensure every sector has a level number
+  sectors.forEach(s => { if (typeof levels[s.key] !== "number") levels[s.key] = 0; });
+
+  // Offline earnings
+  if (lastPlayed) {
+    const elapsed = Math.floor((Date.now() - lastPlayed) / 1000); // seconds
+    const r = totalRate();
+    const earned = r * elapsed;
+    if (earned > 0) {
+      coin += earned;
+      showToast(`Welcome back! Earned ₹${fmt(earned)} while you were away.`);
+    }
+  }
+}
+
+/* ================================
+   CORE GAME LOOPS
+   ================================ */
+function totalRate(){
+  let sum = 0;
+  for (const s of sectors) sum += s.baseRate * (levels[s.key] || 0);
+  return sum;
+}
+
+function updateUI(){
+  // Top coin
+  document.getElementById("coinCount").textContent = fmt(coin);
+
+  // Sector cards
+  const grid = document.getElementById("sectorGrid");
+  grid.innerHTML = "";
+  for (const s of sectors){
+    const lvl = levels[s.key] || 0;
+    const earning = s.baseRate * lvl;
+    const cost = nextCost(s, lvl);
+
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `
+      <div class="title">${s.emoji} ${s.name} <span class="muted">• Level ${lvl}</span></div>
+      <div class="meta">Income: <b>₹${fmt(earning)}</b> / sec</div>
+      <div class="row">
+        <span class="pill">Next Upgrade: ₹${fmt(cost)}</span>
+        <button class="btn alt small">Upgrade</button>
+      </div>
+    `;
+    card.querySelector("button").onclick = ()=> upgrade(s.key);
+    grid.appendChild(card);
+  }
+}
+
+function tick(){ // runs every second
+  coin += totalRate(); // 1 sec worth of income
+  updateUI();
+  // lightweight autosave
+  if (!tick._i){ tick._i = 0; }
+  tick._i++;
+  if (tick._i % 10 === 0) saveGame(); // every 10 seconds
+}
+
+/* ================================
+   ECONOMY
+   ================================ */
+function nextCost(sector, lvl){
+  // Smooth exponential growth: baseCost * (1.15 ^ lvl)
+  return Math.floor(sector.baseCost * Math.pow(1.15, lvl));
+}
+
+function upgrade(key){
+  const sector = sectors.find(s=>s.key===key);
+  const lvl = levels[key] || 0;
+  const cost = nextCost(sector, lvl);
+  if (coin >= cost){
+    coin -= cost;
+    levels[key] = lvl + 1;
+    updateUI();
+    saveGame();
+    showToast(`${sector.name} upgraded to Level ${levels[key]}!`);
+  } else {
+    showToast("Not enough ₹BHARAT!");
+  }
+}
+
+/* ================================
+   DAILY REWARD
+   ================================ */
+function giveDailyReward(){
+  const last = localStorage.getItem("be_lastRewardDate");
+  const today = new Date().toDateString();
+  if (last !== today){
+    const amount = 50000; // daily bonus
+    coin += amount;
+    localStorage.setItem("be_lastRewardDate", today);
+    saveGame();
+    updateUI();
+    showToast(`🎉 Daily Reward: ₹${fmt(amount)} added!`);
+  } else {
+    showToast("You already claimed today's reward!");
+  }
+}
+
+/* ================================
+   LEADERBOARD (LOCAL)
+   ================================ */
+function addToLeaderboard(){
+  const name = playerName?.trim() || "Guest";
+  let lb = JSON.parse(localStorage.getItem("be_leaderboard") || "[]");
+  lb.push({ name, coin: coin, ts: Date.now() });
+  lb.sort((a,b)=> b.coin - a.coin);
+  lb = lb.slice(0,10);
+  localStorage.setItem("be_leaderboard", JSON.stringify(lb));
+  return lb;
+}
+
+function renderLeaderboard(){
+  const list = document.getElementById("leaderboardList");
+  const lb = JSON.parse(localStorage.getItem("be_leaderboard") || "[]");
+  if (lb.length === 0){
+    list.innerHTML = `<div class="muted">No entries yet. Play to earn and open Leaderboard to record your score here.</div>`;
+    return;
+  }
+  list.innerHTML = lb.map((p,i)=>`
+    <div class="lb-item"><span><b>${i+1}.</b> ${p.name}</span><span>₹${fmt(p.coin)}</span></div>
+  `).join("");
+}
+
+/* ================================
+   NAV / PROFILE / SHARE
+   ================================ */
+function showGame(){
+  document.getElementById("gameContainer").classList.remove("hidden");
+  document.getElementById("leaderboardContainer").classList.add("hidden");
+  document.getElementById("profileContainer").classList.add("hidden");
+}
+
+function showLeaderboard(){
+  // Record a snapshot to local leaderboard when opening it
+  addToLeaderboard();
+  renderLeaderboard();
+
+  document.getElementById("gameContainer").classList.add("hidden");
+  document.getElementById("leaderboardContainer").classList.remove("hidden");
+  document.getElementById("profileContainer").classList.add("hidden");
+}
+
+function showProfile(){
+  document.getElementById("playerNameInput").value = playerName;
+  document.getElementById("gameContainer").classList.add("hidden");
+  document.getElementById("leaderboardContainer").classList.add("hidden");
+  document.getElementById("profileContainer").classList.remove("hidden");
+}
+
+function savePlayerName(){
+  const v = document.getElementById("playerNameInput").value.trim();
+  if (!v){ showToast("Please enter a valid name"); return; }
+  playerName = v;
+  saveGame();
+  showToast("Name saved!");
+}
+
+async function shareGame(){
+  const data = {
+    title: "Play Bharat Empire",
+    text: "Join me in building Bharat Empire!",
+    url: window.location.href
+  };
+  if (navigator.share){
+    try { await navigator.share(data); }
+    catch { showToast("Share cancelled or failed."); }
+  } else {
+    try{
+      await navigator.clipboard.writeText(window.location.href);
+      showToast("Link copied to clipboard!");
+    } catch {
+      showToast("Copy failed.");
+    }
+  }
+}
+
+/* ================================
+   INIT
+   ================================ */
+loadGame();
+updateUI();
+
+// Give daily reward automatically once per day on load
+giveDailyReward();
+
+// Game loops
+setInterval(tick, 1000);       // income each second
+setInterval(saveGame, 15000);  // extra autosave
+
+</script>
+</body>
+</html>
